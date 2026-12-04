@@ -1,0 +1,13 @@
+.idea
+venv
+# Ajouté à la publication
+.env
+.env.*
+!.env.example
+node_modules/
+.idea/
+.vs/
+venv/
+.venv/
+__pycache__/
+.DS_Store

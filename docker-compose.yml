@@ -1,0 +1,109 @@
+version: "3.8"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+        KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+        DB_URL: jdbc:postgresql://postgres:5432/cryptodb
+        SPARK_HOST: spark://spark-main:7077
+    depends_on:
+      - kafka
+      - postgres
+      - spark-main
+    ports:
+      - "9094:9093"  # Changez le port hôte à 9094
+      - "7077:7077"
+    links:
+      - kafka
+      - postgres
+      - spark-main
+
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"  # Port Kafka interne
+    depends_on:
+      - zookeeper
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    ports:
+      - "2182:2181"  # Changez ici si nécessaire
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    ports:
+      - "3000:3000"
+    environment:
+        # Ajouter un plugin pour Kafka
+        - GF_INSTALL_PLUGINS=hamedkarbasi93-kafka-datasource
+    volumes:
+      - ./grafana-provisioning:/etc/grafana/provisioning
+    depends_on:
+      - app
+    links:
+      - kafka
+
+  postgres:
+    image: postgres:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: cryptodb
+    volumes:
+        - postgres_data:/var/lib/postgresql/data
+
+  spark-main:
+    image: docker.io/bitnami/spark:3.5.4
+    container_name: spark
+    environment:
+      - SPARK_MODE=master
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+    ports:
+      - '8080:8080'
+    volumes:
+      - spark_main_data:/opt/bitnami/spark/work
+
+  spark-worker:
+    image: docker.io/bitnami/spark:3.5.4
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark:7077
+      - SPARK_WORKER_MEMORY=1G
+      - SPARK_WORKER_CORES=1
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=no
+    volumes:
+      - spark_worker_data:/opt/bitnami/spark/work
+
+  kafka-ui:
+    container_name: kafka-ui
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - 8050:8080
+    environment:
+      # KAFKA_CLUSTERS_0_NAME: wizard_test
+      # KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: 'true'
+    # volumes:
+      # - ~/kui/config.yml:/etc/kafkaui/dynamic_config.yaml
+
+
+volumes:
+    postgres_data:
+    spark_main_data:
+    spark_worker_data:
